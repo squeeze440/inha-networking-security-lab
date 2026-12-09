@@ -1,0 +1,43 @@
+# FreeRADIUS SQL module -> daloRADIUS MariaDB (published on the Docker bridge gateway).
+# Generated for the Kathara NAC lab; the radius device reaches the DB because it is
+# bridged (radius[bridged]="true") and the daloRADIUS stack publishes 3306 on 172.17.0.1.
+sql {
+    dialect = "mysql"
+    driver  = "rlm_sql_${dialect}"
+
+    server   = "172.17.0.1"
+    port     = 3306
+    login    = "radius"
+    password = "<YOUR_DALORADIUS_DB_PASSWORD>"
+    radius_db = "radius"
+
+    read_clients = no
+    client_table = "nas"
+
+    acct_table1 = "radacct"
+    acct_table2 = "radacct"
+    postauth_table = "radpostauth"
+    authcheck_table = "radcheck"
+    groupcheck_table = "radgroupcheck"
+    authreply_table = "radreply"
+    groupreply_table = "radgroupreply"
+    usergroup_table = "radusergroup"
+
+    read_groups = yes
+    read_profiles = yes
+    delete_stale_sessions = yes
+    group_attribute = "SQL-Group"
+
+    pool {
+        start = 1
+        min = 1
+        max = 5
+        spare = 1
+        uses = 0
+        retry_delay = 30
+        lifetime = 0
+        idle_timeout = 60
+    }
+
+    $INCLUDE ${modconfdir}/${.:name}/main/${dialect}/queries.conf
+}

@@ -1,0 +1,34 @@
+#!/bin/sh
+set -e
+
+ip link set lo up
+ip link set eth0 up
+ip addr replace 10.32.10.53/24 dev eth0
+ip route replace default via 10.32.10.1
+
+# DNS server for kathara.lab (teacher's Nov 30 DNS step)
+# webserver.kathara.lab -> 10.32.10.2 ; upstream forwarded to 8.8.8.8 / 1.1.1.1
+mkdir -p /var/log
+cat > /etc/dnsmasq.conf <<'EOF'
+interface=eth0
+no-resolv
+server=8.8.8.8
+server=1.1.1.1
+address=/webserver.kathara.lab/10.32.10.2
+log-queries
+log-facility=/var/log/dnsmasq.log
+EOF
+
+echo "search kathara.lab" > /etc/resolv.conf
+echo "nameserver 127.0.0.1" >> /etc/resolv.conf
+
+if ! command -v dnsmasq >/dev/null 2>&1; then
+    echo "ERROR: dnsmasq not found in dns image (rebuild Dockerfile.dns)" >&2
+    exit 1
+fi
+
+pkill dnsmasq 2>/dev/null || true
+sleep 1
+dnsmasq -C /etc/dnsmasq.conf
+echo "DNS (dnsmasq) up: 10.32.10.53 -> webserver.kathara.lab = 10.32.10.2"
+echo "DNS server: 10.32.10.53/24 on VLAN10, GW 10.32.10.1"

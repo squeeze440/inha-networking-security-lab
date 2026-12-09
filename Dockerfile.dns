@@ -1,0 +1,12 @@
+FROM arsipro/kathara-dns:latest
+
+# DNS server for kathara.lab lab (teacher's Nov 30 DNS step).
+# dnsmasq is not in the base image; bake it in so dns.startup works
+# on a fresh `kathara lstart` without needing external apt at boot.
+RUN export DEBIAN_FRONTEND=noninteractive \
+    && apt-get update \
+    && apt-get install -y --no-install-recommends dnsmasq \
+    && rm -rf /var/lib/apt/lists/*
+
+ENTRYPOINT ["/bin/bash"]
+CMD []

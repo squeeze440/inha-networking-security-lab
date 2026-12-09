@@ -1,0 +1,51 @@
+#!/bin/bash
+set -e
+
+ip link set lo up
+ip link set eth0 up
+ip addr replace 10.34.50.2/24 dev eth0
+
+CONF=/etc/freeradius/3.0
+
+if [ ! -f "$CONF/clients.conf" ]; then
+    echo "ERROR: FreeRADIUS configuration missing"
+    exit 1
+fi
+
+if ! grep -q 'client kathara_ovs_nac {' "$CONF/clients.conf"; then
+cat >> "$CONF/clients.conf" <<'EOF'
+
+client kathara_ovs_nac {
+    ipaddr = 10.34.50.1
+    secret = ReplaceWithStrongLabSecret2026
+    shortname = kathara-nac
+}
+EOF
+fi
+
+# Remove the previously configured local student account (users now come from SQL)
+sed -i '/^nacstudent Cleartext-Password/d' "$CONF/mods-config/files/authorize" 2>/dev/null || true
+
+# --- Enable SQL authentication against the daloRADIUS MariaDB. Persisted in this
+#     startup so it survives kathara lclean/lstart (not only a live container). ---
+cp /shared/freeradius-sql "$CONF/mods-enabled/sql"
+chown root:freerad "$CONF/mods-enabled/sql" 2>/dev/null || true
+chmod 640 "$CONF/mods-enabled/sql"
+
+# default + inner-tunnel authorize: comment 'files', enable 'sql' (drop the '-'),
+# keep 'pap' uncommented (teacher's steps).
+for SITE in default inner-tunnel; do
+    sed -i '0,/^\([[:space:]]*\)files[[:space:]]*$/s//\1#files/' "$CONF/sites-enabled/$SITE"
+    sed -i '0,/^\([[:space:]]*\)-sql[[:space:]]*$/s//\1sql/'     "$CONF/sites-enabled/$SITE"
+    sed -i 's/^\([[:space:]]*\)#[[:space:]]*pap[[:space:]]*$/\1pap/' "$CONF/sites-enabled/$SITE"
+done
+
+# Wait until the daloRADIUS DB is reachable on the bridge gateway (this device is bridged).
+for i in $(seq 1 30); do
+    (exec 3<>/dev/tcp/172.17.0.1/3306) >/dev/null 2>&1 && { exec 3>&- 3<&-; echo "daloRADIUS DB 172.17.0.1:3306 reachable"; break; }
+    echo "waiting for daloRADIUS DB... ($i)"; sleep 2
+done
+
+freeradius -XC
+
+freeradius -f >/tmp/freeradius-nac.log 2>&1 &
