@@ -1,0 +1,16 @@
+#!/bin/sh
+ip link set lo up
+ip link set eth0 up
+ip addr replace 10.32.20.2/24 dev eth0
+ip route replace default via 10.32.20.1
+
+
+# Configure DNS (lab DNS at 10.32.10.53, upstream fallback 8.8.8.8 / 1.1.1.1)
+echo "search kathara.lab" > /etc/resolv.conf
+echo "nameserver 10.32.10.53" >> /etc/resolv.conf
+echo "nameserver 8.8.8.8" >> /etc/resolv.conf
+echo "nameserver 1.1.1.1" >> /etc/resolv.conf
+
+echo "Usermachine: 10.32.20.2/24, VLAN 20, GW 10.32.20.1"
+
+DISPLAY=:1 xfce4-terminal &

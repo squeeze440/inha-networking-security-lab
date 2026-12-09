@@ -1,0 +1,32 @@
+#!/bin/bash
+set -e
+
+ip link set lo up
+ip link set eth0 up
+ip addr replace 10.32.10.2/24 dev eth0
+ip route replace default via 10.32.10.1
+
+# DNS + reliable name fallback for webserver.kathara.lab
+echo "nameserver 10.32.10.53" > /etc/resolv.conf
+grep -q "webserver.kathara.lab" /etc/hosts || echo "10.32.10.2 webserver.kathara.lab" >> /etc/hosts
+
+# Stronger self-signed TLS cert: RSA-3072 / SHA-384, in /etc/nginx/certs (teacher's
+# post-quantum-crypto lesson), localized SAN IP to 10.32.10.2.
+mkdir -p /etc/nginx/certs
+if [ ! -f /etc/nginx/certs/server.crt ]; then
+    openssl req -x509 -newkey rsa:3072 -nodes \
+        -keyout /etc/nginx/certs/server.key \
+        -out /etc/nginx/certs/server.crt \
+        -days 365 -sha384 \
+        -subj "/CN=webserver.kathara.lab" \
+        -addext "subjectAltName=DNS:webserver.kathara.lab,IP:10.32.10.2" >/dev/null 2>&1
+    chmod 600 /etc/nginx/certs/server.key
+fi
+
+# HTTPS site config + the business-card page
+cp /shared/https.conf /etc/nginx/conf.d/https.conf
+mkdir -p /usr/share/nginx/html
+cp /shared/webserver-index.html /usr/share/nginx/html/index.html
+
+nginx -t && nginx
+echo "Webserver (nginx HTTPS, RSA-3072/SHA-384) up: https://webserver.kathara.lab  (10.32.10.2)"
