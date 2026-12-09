@@ -1,29 +1,27 @@
-# INHA Networking Security — Kathará Lab
+# networking security kathara lab
 
-Kathará network-emulation lab for the Networking Security (NS-4) course at INHA University Tashkent.
+kathara lab for the networking security (NS-4) course at inha.
 
-## Topology
-- OpenWrt firewall — inter-VLAN routing, DHCP, NAT, port-forwards
-- Open vSwitch — 802.1Q VLANs (servers / users / admin / NAC)
-- Suricata inline IDS + EveBox
-- nginx HTTPS web server (self-signed RSA-3072 / SHA-384)
-- FreeRADIUS 802.1X NAC, authenticating against MariaDB / daloRADIUS
+## whats inside
+- openwrt firewall - inter-vlan routing, dhcp, nat, port forwards
+- open vswitch 802.1q vlans (servers / users / admin / nac)
+- suricata inline ids + evebox
+- nginx https webserver, self-signed rsa-3072 cert
+- freeradius 802.1x nac, users pulled from mariadb (daloradius)
 
-## Post-quantum NAC (CNSA 2.0)
-The NAC authentication is upgraded to EAP-TTLS over TLS 1.3 using post-quantum crypto:
-**ML-DSA-87** certificates, **ML-KEM-1024** key exchange, `TLS_AES_256_GCM_SHA384`.
-Setup: `shared/pq-radius.sh` (RADIUS side) and `shared/pq-nacclient.sh` (supplicant side).
+## post-quantum nac
+802.1x auth runs over eap-ttls / tls 1.3 with post-quantum crypto - ml-dsa-87
+certs and ml-kem-1024 key exchange. setup is in shared/pq-radius.sh and
+shared/pq-nacclient.sh.
 
-Verify on the nacclient:
-```
-wpa_cli -p /run/wpa_supplicant -i eth0 status
-```
+check it on the nacclient:
 
-## Run
-```
-kathara lstart
-```
+    wpa_cli -p /run/wpa_supplicant -i eth0 status
 
-## Notes
-Replace the `<YOUR_...>` placeholders with your own WireGuard key and daloRADIUS DB
-password. The daloRADIUS stack (MariaDB + web UI) runs separately via docker compose.
+## run
+
+    kathara lstart
+
+## notes
+set your own wireguard key and daloradius db password where it says <YOUR_...>.
+daloradius (mariadb + web ui) runs on its own with docker compose.
